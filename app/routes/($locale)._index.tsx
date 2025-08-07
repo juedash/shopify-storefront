@@ -18,7 +18,7 @@ export async function loader(args: LoaderFunctionArgs) {
 
   // Await the critical data required to render initial state of the page
   const criticalData = await loadCriticalData(args);
-
+console.log(criticalData);
   return {...deferredData, ...criticalData};
 }
 
@@ -27,13 +27,19 @@ export async function loader(args: LoaderFunctionArgs) {
  * needed to render the page. If it's unavailable, the whole page should 400 or 500 error.
  */
 async function loadCriticalData({context}: LoaderFunctionArgs) {
-  const [{collections}] = await Promise.all([
+  const [{collections}, {collections: allCollections}] = await Promise.all([
     context.storefront.query(FEATURED_COLLECTION_QUERY),
+    context.storefront.query(COLLECTIONS_QUERY),
+
     // Add other queries here, so that they are loaded in parallel
   ]);
 
+  // console.log(JSON.stringify(collections));
+
   return {
-    featuredCollection: collections.nodes[0],
+    featuredCollection: collections.nodes,
+    allCollections: allCollections.nodes,
+
   };
 }
 
@@ -60,7 +66,12 @@ export default function Homepage() {
   const data = useLoaderData<typeof loader>();
   return (
     <div className="home">
-      <FeaturedCollection collection={data.featuredCollection} />
+      <FeaturedCollection collection={data.featuredCollection[1]} />
+          <ul>
+      {data.allCollections.map((collection, idx) => (
+        <li key="idx">{collection.title}</li>
+      ))}
+    </ul>
       <RecommendedProducts products={data.recommendedProducts} />
     </div>
   );
@@ -129,9 +140,32 @@ const FEATURED_COLLECTION_QUERY = `#graphql
   }
   query FeaturedCollection($country: CountryCode, $language: LanguageCode)
     @inContext(country: $country, language: $language) {
-    collections(first: 1, sortKey: UPDATED_AT, reverse: true) {
+    collections(first: 2, sortKey: UPDATED_AT, reverse: true) {
       nodes {
         ...FeaturedCollection
+      }
+    }
+  }
+` as const;
+
+const COLLECTIONS_QUERY = `#graphql
+  fragment Collections on Collection {
+    id
+    title
+    image {
+      id
+      url
+      altText
+      width
+      height
+    }
+    handle
+  }
+  query Collections($country: CountryCode, $language: LanguageCode)
+    @inContext(country: $country, language: $language) {
+    collections(first: 100) {
+      nodes {
+        ...Collections
       }
     }
   }
