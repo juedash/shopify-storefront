@@ -1,9 +1,2 @@
+# Node.js and Composer dependencies
 node_modules
-/.cache
-/build
-/dist
-/public/build
-/.mf
-.env
-.shopify
-.react-router
